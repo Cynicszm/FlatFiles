@@ -120,6 +120,24 @@ The changelog entries written before this rule was adopted are left as their aut
 - Local constants and type parameters are `PascalCase`.
 - Everything public is `PascalCase`, as the BCL does it.
 
+## Language
+
+Write in simplified technical English. This applies to comments, commit messages, the changelog, the
+README, this file and pull request descriptions.
+
+- Write short sentences. Put one idea in each sentence.
+- Use the active voice. Write "the reader skips the record", not "the record is skipped".
+- Use simple tenses. Prefer the present tense.
+- Use one word for one meaning. Do not use a second word for the same thing.
+- Do not use idioms, metaphors or figures of speech. Write "this is a mistake that is easy to make",
+  not "this is a trap".
+- Keep paragraphs short. Put one topic in each paragraph.
+- Write the fact and the measurement. Do not write the story of how you found it.
+
+The reason is that readers of this repository are not all native speakers of English, and a translation
+tool gives a better result with simple sentences. Earlier text in this file and in the changelog does
+not follow this rule. Correct it when you edit it for another reason. Do not rewrite it only for style.
+
 ## Comments
 
 Write the constraint, not its provenance.
@@ -197,15 +215,40 @@ changing a member, or adding one to `IReader`, `IWriter`, `ISchema`, `IColumnDef
 and writer interfaces, gets a default implementation or a major version instead. The suppression file is
 emptied when the baseline moves to the release that shipped the members.
 
-**`Microsoft.CodeAnalysis.CSharp` is a floor, not a dependency to keep current.** The source generator ships
-inside the package, so the Roslyn it is built against is the oldest compiler that will load it; a consumer on
-anything older gets `CS9057` and silently no generated accessors. It is meant to sit behind, and
-`dotnet list package --outdated` reports it for ever. Raise it only to use something a newer Roslyn offers, as
-a decision about which compilers the package still supports, declared in the changelog - never in a routine
-dependency bump. The reference in `FlatFiles.Test` moves with it, so the tests host the generator at the floor
-rather than above it. Nothing else here is a floor: the test SDK, the MSTest pair and the benchmark's
-comparator reach no consumer and move freely, except that moving the comparator changes what a figure measured
-against it means.
+**`Microsoft.CodeAnalysis.CSharp` is a floor. Do not raise it to keep it current.**
+
+The source generator is in the package. The compiler that builds a consumer project must be the same
+Roslyn version as the generator, or newer. Thus this version is the oldest compiler that can load the
+generator. It must stay behind the current version. The outdated-package report shows it always.
+
+This was measured on 2026-12-09. The .NET 10 SDK, band 10.0.405, uses Roslyn 5.9.0.0. A generator that
+is built against 5.12.0 does not load on it:
+
+```
+CSC : warning CS9057: Analyzer assembly 'FlatFiles.Generator.dll' cannot be used because it references
+version '5.12.0.0' of the compiler, which is newer than the currently running version '5.9.0.0'.
+```
+
+This is a warning. It is not an error. The consumer build is successful. The generator does not run.
+The consumer gets no generated accessors. The test suite does not find this condition: all 933 tests
+were successful when the generator did not run.
+
+Raise this version only when the generator must use a function of a newer Roslyn. This is a decision
+about the compilers that the package supports. Record the decision in the changelog. Do not raise the
+version in a routine dependency update.
+
+**To test the floor, pin the SDK.** There is no `global.json` file. Thus `dotnet build` uses the newest
+SDK on the machine. The CI agent has .NET 11. .NET 11 uses Roslyn 5.12.0 and loads such a generator
+correctly. Therefore a build that is not pinned gives no data about .NET 10. One such build was first
+read as proof of the opposite result. Add a `global.json` file that names the SDK version and sets
+`"rollForward": "disable"`. Then a successful build is proof of the SDK that ran.
+
+`FlatFiles.Test` uses the same Roslyn version as the generator. Thus the tests use the generator with
+the oldest permitted compiler.
+
+The other packages are not floors. The test SDK, the two MSTest packages and the benchmark comparator
+are not in the package, and you can update them. But if you update the comparator, the figures that are
+measured against it change their meaning.
 
 The cheapest coverage is rarely the most valuable, so prefer tests that assert behaviour and let coverage
 follow. The exception that proves it: the twenty-one property mapping classes are near-identical fluent

@@ -27,12 +27,13 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="MSTest.TestAdapter" Version="4.5.3" />
     <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />
-    <!-- To run the generator against source text and read back what it wrote, which is the only way to
+    <!-- This package runs the generator on source text and reads the result. This is the only way to
          test a generator from outside the compiler.
 
-         Held at the version FlatFiles.Generator is built against, so these tests host the generator on
-         the oldest compiler that will load it rather than on a newer one. Moving this alone would test
-         a configuration no consumer of the package is in. See the note beside that reference. -->
+         This version is the same as the version in FlatFiles.Generator. Thus the tests use the
+         generator with the oldest compiler that can load it. If you change only this version, the
+         tests use a configuration that no consumer of the package has. See the note beside that
+         reference. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
   </ItemGroup>
 
