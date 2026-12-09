@@ -11,7 +11,9 @@ using FlatFiles.TypeMapping;
 
 namespace FlatFiles.Benchmark
 {
-    public class CoreBenchmarkSuite
+    // Partial because CsvHelper 34 generates the mapping for the nested Person type, and the generator
+    // requires every containing type to be partial.
+    public partial class CoreBenchmarkSuite
     {
         private readonly string data;
         private readonly string quotedData;
@@ -49,6 +51,14 @@ namespace FlatFiles.Benchmark
         }
 
         private static readonly FixedLengthOptions FixedLengthOptions = new() { RecordSeparator = Environment.NewLine };
+
+        // CsvHelper 34 takes the culture as an option instead of a constructor argument. These are built once:
+        // building them for each record would measure the option objects rather than the library.
+        private static readonly CsvHelper.CsvReaderOptions CsvHelperReaderOptions =
+            new() { FormatProvider = CultureInfo.InvariantCulture };
+
+        private static readonly CsvHelper.CsvWriterOptions CsvHelperWriterOptions =
+            new() { FormatProvider = CultureInfo.InvariantCulture };
 
         private readonly List<Person> sample;
         private readonly string fixedLengthData;
@@ -226,13 +236,24 @@ namespace FlatFiles.Benchmark
             return writer.ToString();
         }
 
+        // CsvHelper 34 has no synchronous WriteRecords. A record is written with CsvRecordWriter<T> and
+        // the record is ended by the writer. CsvWriter.Create replaces the constructor, and the culture is
+        // an option rather than an argument.
         [Benchmark]
         public string RunCsvHelper_Write()
         {
             var writer = new StringWriter();
-            var csvWriter = new CsvHelper.CsvWriter( writer, CultureInfo.InvariantCulture );
-            csvWriter.WriteRecords( sample );
-            csvWriter.Flush();
+            using (var csvWriter = CsvHelper.CsvWriter.Create( writer, CsvHelperWriterOptions, true ))
+            {
+                var records = CsvHelper.CsvRecordWriter.Create<Person>();
+                records.WriteHeader( csvWriter );
+                csvWriter.EndRecord();
+                foreach (var person in sample)
+                {
+                    records.Write( csvWriter, person );
+                    csvWriter.EndRecord();
+                }
+            }
             return writer.ToString();
         }
 
@@ -345,13 +366,26 @@ namespace FlatFiles.Benchmark
             return writer.ToString();
         }
 
+        // CsvHelper 34 has no sequential asynchronous record write either. Its only asynchronous record
+        // method is ParallelWriteRecordsAsync, which uses more than one thread and does not measure the same
+        // thing as the row above. This writes each record synchronously and ends it asynchronously, which is
+        // the nearest sequential equivalent.
         [Benchmark]
         public async Task<string> RunCsvHelper_Async_Write()
         {
             var writer = new StringWriter();
-            var csvWriter = new CsvHelper.CsvWriter( writer, CultureInfo.InvariantCulture );
-            await csvWriter.WriteRecordsAsync( sample ).ConfigureAwait( false );
-            await csvWriter.FlushAsync().ConfigureAwait( false );
+            var csvWriter = CsvHelper.CsvWriter.Create( writer, CsvHelperWriterOptions, true );
+            await using (csvWriter.ConfigureAwait( false ))
+            {
+                var records = CsvHelper.CsvRecordWriter.Create<Person>();
+                records.WriteHeader( csvWriter );
+                await csvWriter.EndRecordAsync().ConfigureAwait( false );
+                foreach (var person in sample)
+                {
+                    records.Write( csvWriter, person );
+                    await csvWriter.EndRecordAsync().ConfigureAwait( false );
+                }
+            }
             return writer.ToString();
         }
 
@@ -824,7 +858,7 @@ namespace FlatFiles.Benchmark
         public void RunCsvHelper_Read()
         {
             var reader = new StringReader( data );
-            var csvReader = new CsvHelper.CsvReader( reader, CultureInfo.InvariantCulture );
+            using var csvReader = CsvHelper.CsvReader.Create( reader, CsvHelperReaderOptions, true );
             var people = new List<Person>();
             foreach (var person in csvReader.GetRecords<Person>())
             {
@@ -836,13 +870,14 @@ namespace FlatFiles.Benchmark
         public async Task RunCsvHelper_Async_Read()
         {
             var reader = new StringReader( data );
-            var csvReader = new CsvHelper.CsvReader( reader, CultureInfo.InvariantCulture );
+            var csvReader = CsvHelper.CsvReader.Create( reader, CsvHelperReaderOptions, true );
             var people = new List<Person>();
-            await csvReader.ReadAsync().ConfigureAwait( false );
-            csvReader.ReadHeader();
-            while (await csvReader.ReadAsync().ConfigureAwait( false ))
+            await using (csvReader.ConfigureAwait( false ))
             {
-                people.Add( csvReader.GetRecord<Person>() );
+                await foreach (var person in csvReader.GetRecordsAsync<Person>().ConfigureAwait( false ))
+                {
+                    people.Add( person );
+                }
             }
         }
 
@@ -850,7 +885,7 @@ namespace FlatFiles.Benchmark
         public void RunCsvHelper_Quoted_Read()
         {
             var reader = new StringReader( quotedData );
-            var csvReader = new CsvHelper.CsvReader( reader, CultureInfo.InvariantCulture );
+            using var csvReader = CsvHelper.CsvReader.Create( reader, CsvHelperReaderOptions, true );
             var people = new List<Person>();
             foreach (var person in csvReader.GetRecords<Person>())
             {
@@ -895,7 +930,10 @@ namespace FlatFiles.Benchmark
             public int RecordNumber { get; set; }
         }
 
-        public class Person
+        // CsvHelper 34 generates its mapping at compile time: a record type must carry this attribute and
+        // be partial, and there is no reflection fallback. FlatFiles ignores the attribute.
+        [CsvHelper.CsvRecord]
+        public partial class Person
         {
             public string FirstName { get; set; } = string.Empty;
 

@@ -1,15 +1,19 @@
-﻿using System.Globalization;
+﻿using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using BenchmarkDotNet.Attributes;
-using CsvHelper.Configuration;
 using FlatFiles.TypeMapping;
 
 namespace FlatFiles.Benchmark
 {
-    public class RealWorldCsvTester
+    // Partial because the CsvHelper generator requires every type containing a record to be partial.
+    public partial class RealWorldCsvTester
     {
+        // CsvHelper 34 generates the mapping at compile time. The fluent class map this used before, with
+        // Context.AutoMap and Map( x => x.Property ).Name( "Column" ), no longer exists. The column names
+        // are now [CsvColumn] attributes on SampleData.
         [Benchmark]
         public void RunCsvHelper()
         {
@@ -17,50 +21,14 @@ namespace FlatFiles.Benchmark
             var path = Path.Combine( directory!, "TestFiles", "SampleData.csv" );
             using var stream = File.OpenRead( path );
             using var textReader = new StreamReader( stream );
-            var configuration = new CsvConfiguration( CultureInfo.InvariantCulture )
+            using var csvReader = CsvHelper.CsvReader.Create( textReader,
+                new CsvHelper.CsvReaderOptions { FormatProvider = CultureInfo.InvariantCulture, HasHeader = true },
+                true );
+            var people = new List<SampleData>();
+            foreach (var record in csvReader.GetRecords<SampleData>())
             {
-                HasHeaderRecord = true
-            };
-            var csvReader = new CsvHelper.CsvReader( textReader, configuration );
-            var map = csvReader.Context.AutoMap<SampleData>();
-            map.Map( x => x.YearStart ).Name( "YearStart" ).Index( 0 );
-            map.Map( x => x.YearEnd ).Name( "YearEnd" ).Index( 1 );
-            map.Map( x => x.LocationAbbreviation ).Name( "LocationAbbr" ).Index( 2 );
-            map.Map( x => x.LocationDescription ).Name( "LocationDesc" ).Index( 3 );
-            map.Map( x => x.DataSource ).Name( "DataSource" ).Index( 4 );
-            map.Map( x => x.Topic ).Name( "Topic" ).Index( 5 );
-            map.Map( x => x.Question ).Name( "Question" ).Index( 6 );
-            map.Map( x => x.Response ).Name( "Response" ).Index( 7 );
-            map.Map( x => x.DataValueUnit ).Name( "DataValueUnit" ).Index( 8 );
-            map.Map( x => x.DataValueType ).Name( "DataValueType" ).Index( 9 );
-            map.Map( x => x.DataValue ).Name( "DataValue" ).Index( 10 );
-            map.Map( x => x.AlternativeDataValue ).Name( "DataValueAlt" ).Index( 11 );
-            map.Map( x => x.DataValueFootnoteSymbol ).Name( "DataValueFootnoteSymbol" ).Index( 12 );
-            map.Map( x => x.DataValueFootnote ).Name( "DatavalueFootnote" ).Index( 13 );
-            map.Map( x => x.LowConfidenceLimit ).Name( "LowConfidenceLimit" ).Index( 14 );
-            map.Map( x => x.HighConfidenceLimit ).Name( "HighConfidenceLimit" ).Index( 15 );
-            map.Map( x => x.StratificationCategory1 ).Name( "StratificationCategory1" ).Index( 16 );
-            map.Map( x => x.Stratification1 ).Name( "Stratification1" ).Index( 17 );
-            map.Map( x => x.StratificationCategory2 ).Name( "StratificationCategory2" ).Index( 18 );
-            map.Map( x => x.Stratification2 ).Name( "Stratification2" ).Index( 19 );
-            map.Map( x => x.StratificationCategory3 ).Name( "StratificationCategory3" ).Index( 20 );
-            map.Map( x => x.Stratification3 ).Name( "Stratification3" ).Index( 21 );
-            map.Map( x => x.GeoLocation ).Name( "GeoLocation" ).Index( 22 );
-            map.Map( x => x.ResponseId ).Name( "ResponseID" ).Index( 23 );
-            map.Map( x => x.LocationId ).Name( "LocationID" ).Index( 24 );
-            map.Map( x => x.TopicId ).Name( "TopicID" ).Index( 25 );
-            map.Map( x => x.QuestionId ).Name( "QuestionID" ).Index( 26 );
-            map.Map( x => x.DataValueTypeId ).Name( "DataValueTypeID" ).Index( 27 );
-            map.Map( x => x.StratificationCategoryId1 ).Name( "StratificationCategoryID1" ).Index( 28 );
-            map.Map( x => x.StratificationId1 ).Name( "StratificationID1" ).Index( 29 );
-            map.Map( x => x.StratificationCategoryId2 ).Name( "StratificationCategoryID2" ).Index( 30 );
-            map.Map( x => x.StratificationId2 ).Name( "StratificationID2" ).Index( 31 );
-            map.Map( x => x.StratificationCategoryId3 ).Name( "StratificationCategoryID3" ).Index( 32 );
-            map.Map( x => x.StratificationId3 ).Name( "StratificationID3" ).Index( 33 );
-            csvReader.Context.RegisterClassMap( map );
-            csvReader.Read();
-            csvReader.ReadHeader();
-            _ = csvReader.GetRecords<SampleData>().ToArray();
+                people.Add( record );
+            }
         }
 
         [Benchmark]
@@ -109,74 +77,111 @@ namespace FlatFiles.Benchmark
             _ = mapper.Read( textReader, new DelimitedOptions { IsFirstRecordSchema = true } ).ToArray();
         }
 
-        private class SampleData
+        // Internal rather than private: the CsvHelper generator refuses a record type that the rest of
+        // the assembly cannot reach (CSVH004).
+        [CsvHelper.CsvRecord]
+        internal partial class SampleData
         {
+            [CsvHelper.CsvColumn( "YearStart" )]
             public int YearStart { get; set; }
 
+            [CsvHelper.CsvColumn( "YearEnd" )]
             public int YearEnd { get; set; }
 
+            [CsvHelper.CsvColumn( "LocationAbbr" )]
             public string LocationAbbreviation { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "LocationDesc" )]
             public string LocationDescription { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "DataSource" )]
             public string DataSource { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "Topic" )]
             public string Topic { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "Question" )]
             public string Question { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "Response" )]
             public string Response { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "DataValueUnit" )]
             public string DataValueUnit { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "DataValueType" )]
             public string DataValueType { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "DataValue" )]
             public string DataValue { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "DataValueAlt" )]
             public decimal? AlternativeDataValue { get; set; }
 
+            [CsvHelper.CsvColumn( "DataValueFootnoteSymbol" )]
             public string DataValueFootnoteSymbol { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "DatavalueFootnote" )]
             public string DataValueFootnote { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "LowConfidenceLimit" )]
             public decimal? LowConfidenceLimit { get; set; }
 
+            [CsvHelper.CsvColumn( "HighConfidenceLimit" )]
             public decimal? HighConfidenceLimit { get; set; }
 
+            [CsvHelper.CsvColumn( "StratificationCategory1" )]
             public string StratificationCategory1 { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "Stratification1" )]
             public string Stratification1 { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "StratificationCategory2" )]
             public string StratificationCategory2 { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "Stratification2" )]
             public string Stratification2 { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "StratificationCategory3" )]
             public string StratificationCategory3 { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "Stratification3" )]
             public string Stratification3 { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "GeoLocation" )]
             public string GeoLocation { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "ResponseID" )]
             public string ResponseId { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "LocationID" )]
             public string LocationId { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "TopicID" )]
             public string TopicId { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "QuestionID" )]
             public string QuestionId { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "DataValueTypeID" )]
             public string DataValueTypeId { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "StratificationCategoryID1" )]
             public string StratificationCategoryId1 { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "StratificationID1" )]
             public string StratificationId1 { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "StratificationCategoryID2" )]
             public string StratificationCategoryId2 { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "StratificationID2" )]
             public string StratificationId2 { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "StratificationCategoryID3" )]
             public string StratificationCategoryId3 { get; set; } = string.Empty;
 
+            [CsvHelper.CsvColumn( "StratificationID3" )]
             public string StratificationId3 { get; set; } = string.Empty;
         }
     }
