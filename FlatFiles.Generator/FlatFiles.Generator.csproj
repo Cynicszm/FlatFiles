@@ -15,8 +15,18 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- PrivateAssets so the compiler's own Roslyn is used at run time rather than this version being
-         carried along; the generator must not ship a copy of the compiler it runs inside. -->
+    <!-- PrivateAssets makes the compiler use its own Roslyn at run time. This version is not carried
+         with the package. The generator must not contain a copy of the compiler that runs it.
+
+         This version is a floor. Do not raise it to keep it current. The generator is in the package.
+         Thus this version is the oldest compiler that can load the generator. A consumer with an older
+         compiler gets warning CS9057 and no generated accessors, and that consumer build is still
+         successful. Measured on 2026-12-09: the .NET 10 SDK, band 10.0.405, uses Roslyn 5.9.0.0.
+
+         The outdated-package report shows this version always. Raise it only when the generator must
+         use a function of a newer Roslyn. Record that decision in the changelog. Do not raise it in a
+         routine dependency update. FlatFiles.Test uses the same version, so the tests use the generator
+         with the oldest permitted compiler. See Conventions.md. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" PrivateAssets="all" />
   </ItemGroup>
 
