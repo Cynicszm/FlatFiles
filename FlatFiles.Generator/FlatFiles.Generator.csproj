@@ -16,7 +16,15 @@
 
   <ItemGroup>
     <!-- PrivateAssets so the compiler's own Roslyn is used at run time rather than this version being
-         carried along; the generator must not ship a copy of the compiler it runs inside. -->
+         carried along; the generator must not ship a copy of the compiler it runs inside.
+
+         This version is a floor and not a dependency to keep current. The generator ships inside the
+         package, so the Roslyn it is built against is the oldest compiler that will load it: a consumer
+         on anything older gets CS9057 and no generated accessors. It is deliberately behind, and the
+         outdated-package report will go on listing it. Raise it only to use something newer Roslyn
+         offers, as a decision about which compilers the package still supports, and say so in the
+         changelog, never as part of a routine bump. The same version in FlatFiles.Test is held with it,
+         so the tests host the generator at the floor rather than above it. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" PrivateAssets="all" />
   </ItemGroup>
 

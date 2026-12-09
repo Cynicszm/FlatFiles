@@ -197,6 +197,16 @@ changing a member, or adding one to `IReader`, `IWriter`, `ISchema`, `IColumnDef
 and writer interfaces, gets a default implementation or a major version instead. The suppression file is
 emptied when the baseline moves to the release that shipped the members.
 
+**`Microsoft.CodeAnalysis.CSharp` is a floor, not a dependency to keep current.** The source generator ships
+inside the package, so the Roslyn it is built against is the oldest compiler that will load it; a consumer on
+anything older gets `CS9057` and silently no generated accessors. It is meant to sit behind, and
+`dotnet list package --outdated` reports it for ever. Raise it only to use something a newer Roslyn offers, as
+a decision about which compilers the package still supports, declared in the changelog - never in a routine
+dependency bump. The reference in `FlatFiles.Test` moves with it, so the tests host the generator at the floor
+rather than above it. Nothing else here is a floor: the test SDK, the MSTest pair and the benchmark's
+comparator reach no consumer and move freely, except that moving the comparator changes what a figure measured
+against it means.
+
 The cheapest coverage is rarely the most valuable, so prefer tests that assert behaviour and let coverage
 follow. The exception that proves it: the twenty-one property mapping classes are near-identical fluent
 setters, and one reflective test drives every method on all of them precisely so that a new mapping or

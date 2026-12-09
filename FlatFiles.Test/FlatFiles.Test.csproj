@@ -24,11 +24,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
-    <PackageReference Include="MSTest.TestAdapter" Version="4.5.1" />
-    <PackageReference Include="MSTest.TestFramework" Version="4.5.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="MSTest.TestAdapter" Version="4.5.3" />
+    <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />
     <!-- To run the generator against source text and read back what it wrote, which is the only way to
-         test a generator from outside the compiler. -->
+         test a generator from outside the compiler.
+
+         Held at the version FlatFiles.Generator is built against, so these tests host the generator on
+         the oldest compiler that will load it rather than on a newer one. Moving this alone would test
+         a configuration no consumer of the package is in. See the note beside that reference. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
   </ItemGroup>
 
