@@ -158,9 +158,7 @@ namespace FlatFiles.Test
         ///     context. So the write does not share.
         /// </summary>
         /// <remarks>
-        ///     The test attaches the hook before it builds the writer. A hook attached after that never runs on
-        ///     this path, so there is nothing to test there. The writer still asks the schema for every record.
-        ///     That is a precaution, and not an answer to a measured case.
+        ///     The test attaches the hook before it builds the writer. The test below attaches one after.
         /// </remarks>
         [TestMethod]
         public void TestAFormattingHook_GetsANewContextForEachRecord()
@@ -181,6 +179,33 @@ namespace FlatFiles.Test
 
             Assert.HasCount( 2, contexts );
             Assert.AreNotSame( contexts[0], contexts[1], "two records shared one context" );
+        }
+
+        /// <summary>
+        ///     A hook attached after the writer is built still runs, and still stops the sharing. The mapper
+        ///     chooses a getter once, so the column has to ask for each value whether a hook has reached it.
+        /// </summary>
+        [TestMethod]
+        public void TestAFormattingHookAttachedAfterTheWriterIsBuilt_RunsAndGetsANewContext()
+        {
+            var mapper = Mapper();
+            var stringWriter = new StringWriter();
+            var typed = mapper.GetWriter( stringWriter, Options() );
+            typed.Write( new Row { First = 1, Second = 1 } );
+
+            var contexts = new List<IRecordContext>();
+            mapper.GetSchema().ColumnDefinitions[1].OnFormatted = ( context, value ) =>
+            {
+                contexts.Add( context!.RecordContext );
+                return value + "!";
+            };
+            typed.Write( new Row { First = 2, Second = 2 } );
+            typed.Write( new Row { First = 3, Second = 3 } );
+
+            Assert.AreEqual( "1,1\n2,2!\n3,3!\n", stringWriter.ToString(),
+                "the hook never ran" );
+            Assert.HasCount( 2, contexts );
+            Assert.AreNotSame( contexts[0], contexts[1], "two records shared one context after the hook" );
         }
 
         /// <summary>

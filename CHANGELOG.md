@@ -36,7 +36,11 @@ A custom mapping that reads or writes a column receives a column context for any
 
 A handler receives a context only when a record or a value is bad. The library retires the shared instance as soon as it hands the instance over. So what a handler keeps still reports the record it received. On the write path, a column error that no handler takes leaves the library as a `ColumnProcessingException`. That exception carries the context. So the writer retires the instance on anything it throws, and not only where it reports a record error. This matters because the writer continues to write after an error.
 
-A read asks the schema for every record, and not once. A hook, a null formatter or a default value can reach a column between two records. The write asks for every record as well. This is a precaution. A formatting hook attached after the writer is built never runs on the write path.
+A read asks the schema for every record, and not once. A hook, a null formatter or a default value can reach a column between two records. The write asks for every record as well.
+
+**A formatting hook that reaches a column after the writer is built now runs.** It did not before. `Mapper` asks `SupportsTypedFormat` once, when it builds the getter for a column. A hook attached after that left a getter which formats straight into the buffer and never looks at the hook. The column now asks for each value whether a hook has reached it, and sends the value to the object overload when one has. That hook also receives a column context, because the write asks `IsColumnContextRequired` for each value.
+
+**The same hole on the read path stays open.** `OnParsing` and `OnParsed` attached after the assembler is built do not run either, for the same reason. The write takes this fix because the hook writes into a buffer. A typed setter cannot take the result of `OnParsed`, which returns an `object?` of any type, so the read needs a different change. `OnParsingSpan` is not affected and already runs.
 
 **A read through a selector also gains this, when every mapping behind the selector allows it.** The reader does not know which mapping takes a record until it reads the record. So the answer covers all the mappings at once. One mapping with a custom reader stops the selector sharing.
 

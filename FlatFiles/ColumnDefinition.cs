@@ -443,15 +443,23 @@ namespace FlatFiles
         internal override bool SupportsTypedFormat => OnFormatting is null && OnFormatted is null && !OverridesObjectFormat && !OverridesBufferFormat;
 
         /// <summary>
-        ///     Formats a value of the column's own type straight into the buffer. Only valid where
-        ///     <see cref="SupportsTypedFormat" /> says so; what the ordinary path does short of the hooks - the
-        ///     null formatter included - happens here too.
+        ///     Formats a value of the column's own type straight into the buffer. What the ordinary path does
+        ///     short of the hooks - the null formatter included - happens here too. A hook attached after
+        ///     <see cref="SupportsTypedFormat" /> was asked sends the value to the object overload instead.
         /// </summary>
         /// <param name="context">Holds information about the column currently being processed.</param>
         /// <param name="value">The value to format.</param>
         /// <param name="destination">The buffer to append the formatted value to.</param>
         internal void FormatTyped( IColumnContext? context, T value, IBufferWriter<char> destination )
         {
+            if (OnFormatting is not null || OnFormatted is not null)
+            {
+                // A hook can reach the column after the mapper has built the getter that chose this path, so the
+                // question is asked for each value. The object overload boxes, which is what a hook costs anyway:
+                // both hooks are declared in terms of object and string.
+                Format( context, value, destination );
+                return;
+            }
             // The guard on the type comes first deliberately. `value is null` alone asks the question of an
             // unconstrained T by boxing it, which costs a box for every value of a value type - the whole thing
             // this path exists to avoid. Asking about the type folds to a constant where T is a value type, and
