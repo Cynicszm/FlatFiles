@@ -1,4 +1,4 @@
-﻿## 9.2.4 (unreleased)
+﻿## 9.2.4 (2026-12-11)
 **Summary** - One change to how much a read and a write allocate. A record that a reader puts straight onto an entity no longer gets a record context of its own. Nor does a record that a writer formats straight from one. That context was the only object these paths allocate for each record. It is 72 bytes. Both readers change. The delimited writer changes. A read through a selector changes. A delimited read now allocates the strings and the entity, and nothing more. A delimited write from an entity allocates nothing. A caller sees no change in behaviour.
 
 **A read onto an entity, and a write from one, now use one record context for the whole file.** The readers and the delimited writer built one for every record. Nothing sees that context for an ordinary record. So one instance serves the whole read or write.
@@ -62,6 +62,166 @@ The six delimited read rows each move by 72 bytes a record. The three fixed-leng
 Eleven of the twelve rows move by more than the two per cent that the gate allows. The twelfth row is the middle fixed-length file. Its move is 1.2 per cent. No other row moves by more than 1.3 per cent. What a write produces is unchanged to the byte.
 
 **The allocation gate now ignores a move of less than one byte for each record.** A gate on a percentage cannot judge a figure near zero. A delimited write from an entity allocates about a third of a byte for each record. There, a move of a twentieth of a byte reads as sixteen per cent, and fails the check. The runtime allocates objects of eight bytes or more. So a move of less than one byte a record cannot be an object that appears or goes away for each record. The two per cent gate is unchanged for every other row.
+
+**The baseline moves for this release**, and the full table is below. The rows that moved are the twelve named above. Every other figure is where 9.2.3 left it, and was checked against that baseline immediately before the new one was taken.
+
+**Delimited, read**
+
+| Sample | Columns | Records | Scenario | Mean Total Time | Range | MB/s | Bytes/record | Peak heap | Peak working set |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| S1/S1 | 379 | 37,031 | `read-parse` | 3.76 s | 3.07 s - 4.22 s | 9.8 | 5,657 | 12.6 MB | 48.0 MB |
+| S1/S1 | 379 | 37,031 | `read-typed` | 5.88 s | 5.25 s - 6.61 s | 6.3 | 5,601 | 12.6 MB | 49.2 MB |
+| S1/S1 | 379 | 37,031 | `read-values` | 4.00 s | 2.85 s - 5.21 s | 9.2 | 8,657 | 12.7 MB | 49.3 MB |
+| | | | | | | | | | |
+| S1/S2 | 58 | 344,352 | `read-parse` | 4.81 s | 3.68 s - 6.21 s | 21.1 | 1,411 | 12.4 MB | 47.8 MB |
+| S1/S2 | 58 | 344,352 | `read-typed` | 8.72 s | 6.78 s - 10.79 s | 11.6 | 1,335 | 12.5 MB | 49.0 MB |
+| S1/S2 | 58 | 344,352 | `read-values` | 7.58 s | 4.81 s - 10.04 s | 13.4 | 1,823 | 12.5 MB | 48.7 MB |
+| | | | | | | | | | |
+| S1/S3 | 196 | 39,337 | `read-parse` | 2.35 s | 1.82 s - 2.89 s | 19.0 | 3,501 | 12.5 MB | 47.9 MB |
+| S1/S3 | 196 | 39,337 | `read-typed` | 2.68 s | 2.36 s - 3.04 s | 16.7 | 2,961 | 12.5 MB | 50.0 MB |
+| S1/S3 | 196 | 39,337 | `read-values` | 3.24 s | 2.65 s - 4.25 s | 13.8 | 4,553 | 12.5 MB | 50.0 MB |
+
+**Fixed-length, read**
+
+| Sample | Columns | Records | Scenario | Mean Total Time | Range | MB/s | Bytes/record | Peak heap | Peak working set |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| S2/S1 | 172 | 22,481 | `read-parse` | 673 ms | 357 ms - 1.08 s | 23.9 | 3,609 | 12.7 MB | 48.6 MB |
+| S2/S1 | 172 | 22,481 | `read-typed` | 647 ms | 472 ms - 888 ms | 24.9 | 3,447 | 12.8 MB | 50.7 MB |
+| S2/S1 | 172 | 22,481 | `read-values` | 750 ms | 563 ms - 1.02 s | 21.5 | 4,156 | 12.7 MB | 50.6 MB |
+| | | | | | | | | | |
+| S2/S2 | 235 | 1,790 | `read-parse` | 108 ms | 96 ms - 128 ms | 55.3 | 11,429 | 11.6 MB | 47.5 MB |
+| S2/S2 | 235 | 1,790 | `read-typed` | 363 ms | 251 ms - 508 ms | 16.5 | 10,606 | 11.9 MB | 49.4 MB |
+| S2/S2 | 235 | 1,790 | `read-values` | 364 ms | 310 ms - 466 ms | 16.4 | 12,510 | 11.7 MB | 49.5 MB |
+| | | | | | | | | | |
+| S2/S3 | 34 | 18,047 | `read-parse` | 119 ms | 114 ms - 125 ms | 36.5 | 1,774 | 11.6 MB | 47.8 MB |
+| S2/S3 | 34 | 18,047 | `read-typed` | 287 ms | 216 ms - 355 ms | 15.1 | 1,539 | 12.5 MB | 49.9 MB |
+| S2/S3 | 34 | 18,047 | `read-values` | 311 ms | 204 ms - 576 ms | 14.0 | 1,807 | 12.2 MB | 49.8 MB |
+
+**Delimited, written**
+
+| Sample | Columns | Records | Scenario | Mean Total Time | Range | MB/s | Bytes/record | Peak heap | Peak working set |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| S1/S1 | 379 | 37,031 | `write-text` | 4.72 s | 2.01 s - 8.44 s | 7.6 | 75 | 309.5 MB | 353.3 MB |
+| S1/S1 | 379 | 37,031 | `write-typed` | 4.71 s | 3.34 s - 7.21 s | 8.0 | 76 | 308.0 MB | 350.4 MB |
+| | | | | | | | | | |
+| S1/S2 | 58 | 344,352 | `write-text` | 4.00 s | 2.93 s - 5.61 s | 23.5 | 72 | 619.2 MB | 685.5 MB |
+| S1/S2 | 58 | 344,352 | `write-typed` | 6.69 s | 4.68 s - 8.43 s | 15.1 | 72 | 594.3 MB | 660.9 MB |
+| | | | | | | | | | |
+| S1/S3 | 196 | 39,337 | `write-text` | 2.47 s | 2.05 s - 3.34 s | 18.1 | 74 | 193.3 MB | 243.9 MB |
+| S1/S3 | 196 | 39,337 | `write-typed` | 3.53 s | 2.41 s - 4.87 s | 12.9 | 74 | 173.1 MB | 220.9 MB |
+
+**Fixed-length, written**
+
+| Sample | Columns | Records | Scenario | Mean Total Time | Range | MB/s | Bytes/record | Peak heap | Peak working set |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| S2/S1 | 172 | 22,481 | `write-text` | 391 ms | 343 ms - 457 ms | 40.6 | 88 | 49.1 MB | 96.7 MB |
+| S2/S1 | 172 | 22,481 | `write-typed` | 595 ms | 424 ms - 734 ms | 26.6 | 89 | 44.0 MB | 89.1 MB |
+| | | | | | | | | | |
+| S2/S2 | 235 | 1,790 | `write-text` | 123 ms | 94 ms - 164 ms | 48.7 | 181 | 12.2 MB | 63.0 MB |
+| S2/S2 | 235 | 1,790 | `write-typed` | 126 ms | 102 ms - 189 ms | 47.4 | 188 | 17.0 MB | 60.1 MB |
+| | | | | | | | | | |
+| S2/S3 | 34 | 18,047 | `write-text` | 83 ms | 81 ms - 84 ms | 52.0 | 75 | 29.1 MB | 71.5 MB |
+| S2/S3 | 34 | 18,047 | `write-typed` | 150 ms | 124 ms - 164 ms | 28.9 | 75 | 23.8 MB | 72.5 MB |
+
+**Delimited, read through a type mapper**
+
+| Sample | Columns | Records | Scenario | Mean Total Time | Range | MB/s | Bytes/record | Peak heap | Peak working set |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| S1/S1 | 379 | 37,031 | `read-mapper` | 2.49 s | 1.61 s - 3.39 s | 14.8 | 121 | 5.4 MB | 43.4 MB |
+| S1/S1 | 379 | 37,031 | `read-select-values` | 2.21 s | 1.67 s - 2.52 s | 16.6 | 8,911 | 12.7 MB | 51.5 MB |
+| S1/S1 | 379 | 37,031 | `read-select-text` | 1.88 s | 1.56 s - 2.19 s | 19.6 | 121 | 5.4 MB | 43.3 MB |
+| | | | | | | | | | |
+| S1/S2 | 58 | 344,352 | `read-mapper` | 5.57 s | 4.10 s - 6.49 s | 18.2 | 120 | 12.5 MB | 51.4 MB |
+| S1/S2 | 58 | 344,352 | `read-select-values` | 5.66 s | 4.09 s - 7.71 s | 18.0 | 2,107 | 12.5 MB | 51.2 MB |
+| S1/S2 | 58 | 344,352 | `read-select-text` | 4.84 s | 3.23 s - 6.98 s | 21.0 | 120 | 12.5 MB | 51.3 MB |
+| | | | | | | | | | |
+| S1/S3 | 196 | 39,337 | `read-mapper` | 2.59 s | 2.12 s - 2.98 s | 17.2 | 102 | 5.0 MB | 43.0 MB |
+| S1/S3 | 196 | 39,337 | `read-select-values` | 2.19 s | 1.96 s - 2.43 s | 20.5 | 5,305 | 12.6 MB | 51.3 MB |
+| S1/S3 | 196 | 39,337 | `read-select-text` | 2.52 s | 2.03 s - 3.26 s | 17.8 | 102 | 5.0 MB | 43.0 MB |
+
+**Fixed-length, read through a type mapper**
+
+| Sample | Columns | Records | Mean Total Time | Range | MB/s | Bytes/record | Peak heap | Peak working set |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| S2/S1 | 172 | 22,481 | 819 ms | 644 ms - 1.02 s | 19.7 | 1,678 | 12.7 MB | 53.3 MB |
+| | | | | | | | | | |
+| S2/S2 | 235 | 1,790 | 321 ms | 290 ms - 365 ms | 18.6 | 7,412 | 11.9 MB | 51.9 MB |
+| | | | | | | | | | |
+| S2/S3 | 34 | 18,047 | 256 ms | 246 ms - 265 ms | 16.9 | 645 | 11.2 MB | 51.7 MB |
+
+**Delimited, written through a type mapper**
+
+| Sample | Columns | Records | Mean Total Time | Range | MB/s | Bytes/record | Peak heap | Peak working set |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| S1/S1 | 379 | 37,031 | 2.71 s | 2.07 s - 3.08 s | 5.2 | 6 | 7.7 MB | 47.7 MB |
+| S1/S2 | 58 | 344,352 | 5.23 s | 4.60 s - 6.20 s | 5.9 | 0 | 47.0 MB | 86.5 MB |
+| S1/S3 | 196 | 39,337 | 1.45 s | 1.23 s - 1.88 s | 16.0 | 4 | 7.1 MB | 47.1 MB |
+
+**Fixed-length, written through a type mapper**
+
+| Sample | Columns | Records | Mean Total Time | Range | MB/s | Bytes/record | Peak heap | Peak working set |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| S2/S1 | 172 | 22,481 | 423 ms | 333 ms - 718 ms | 37.5 | 228 | 16.1 MB | 58.7 MB |
+| S2/S2 | 235 | 1,790 | 110 ms | 100 ms - 121 ms | 54.3 | 442 | 4.6 MB | 55.3 MB |
+| S2/S3 | 34 | 18,047 | 239 ms | 171 ms - 334 ms | 18.1 | 221 | 14.2 MB | 57.4 MB |
+
+Each row is one sample handled 5 times, each in a process of its own that starts, reads or writes the
+file once and exits - which is how the library is mostly used - and the figures are the mean of those 5.
+Everything a job pays for is inside them: the runtime compiling the parse or format path on first use, the
+schema being built, the file being opened. The three reading scenarios are cumulative:
+`read-parse` reads every column as text and asks for no value, `read-typed` gives each single-typed column
+its own type, and `read-values` is `read-typed` with `GetValues` called on every record. The difference
+between two of them is the cost of the step between.
+
+`read-select-values` and `read-select-text` are `read-mapper` again, through a delimited selector, and they
+differ only in which kind of predicate the selector was given. A predicate handed the record's values makes the
+reader split every record and copy each value out of its buffer before it can choose a mapping; one handed the
+record's text costs neither and lets each record go straight onto its entity. The predicate itself does the
+least a predicate can in both, so the gap between the two rows is the path rather than the question. They are
+delimited only: a fixed-length sample is read through a selector in every scenario it already has.
+
+`write-text` and `write-typed` are the same pair the other way round: the records read out of the sample
+and written back, as text and with each single-typed column given its own type. The records are read into
+memory first and that is **not** measured, so what these rows report is the write. It is also why their
+peak figures are large: the whole sample is being held, which on the widest of them is several hundred
+megabytes that the writer has nothing to do with.
+
+The mapped scenarios have tables of their own because they are not a further step but a different path:
+the file read onto entities, or written from them, through a type mapper - the only scenarios that build
+an entity or use the accessors a mapper makes per column. They map the first column of each kind the
+profile knows about and ignore the rest, which costs the reader the column but not the parse, so their
+figures are far below the others and mean something different. Read each set against itself and against
+the same set in an earlier release.
+
+| Column | What it measures |
+| --- | --- |
+| Columns | Columns in the schema; for a fixed-length sample, in its widest record layout. |
+| Records | Records the reader yielded. Gated exactly. No sample is built to have a record refused, so any refusal fails the check whatever else agrees. |
+| Mean Total Time | Mean wall clock of 5 cold runs: opening the file, building the schema, constructing the reader or writer, taking or writing every record, and disposing, in a process that has done nothing else. Nothing is amortised over work a real caller never performs. **Reported, never gated.** |
+| Range | The quickest and slowest of those 5 loads, so the spread behind the mean is visible rather than implied. |
+| MB/s | File size divided by Mean Total Time, so it carries the same caveats. |
+| Bytes/record | Mean bytes allocated across a load or a write, divided by records. Deterministic for given bytes on a given runtime, and repeats to within 0.1% here. **Gated at 2%.** |
+| Peak heap | The largest the managed heap reached in any of the 5 loads, sampled every 5 ms. Reported. |
+| Peak working set | The largest peak working set any of those processes reached. Each does one load and exits, so the figure is a whole job's footprint, most of it runtime start-up rather than the read. Reported. |
+
+
+Each process runs with tiered compilation off, so every method is compiled optimised the first time it is
+called. The run is still cold - it pays for compiling the path it takes - but what it allocates no longer
+depends on how far the runtime got before promoting anything, which on the sample of twenty-six record
+layouts moved a writing figure by a fifth from one process to the next. Both delimited samples measure
+identically either way.
+
+Averaging 5 whole processes takes most of the machine noise out, but a cold start is noisy by nature and
+the range shows what is left. `FlatFiles.Benchmark` is the project that measures a warm steady state, with
+statistics rather than a mean; these figures are the other question - what one job costs end to end - and
+show the shape of the work rather than a number to compare release to release, which is why neither Mean
+Total Time nor MB/s is gated.
+
+Whether `write-text` wrote the file it read: S1/S1 `write-text` differs; S1/S2 `write-text` differs; S1/S3 `write-text` differs; S2/S1 `write-text` differs; S2/S2 `write-text` same; S2/S3 `write-text` same. A sample it cannot
+reproduce is not a fault - a string column trims, so a field of spaces comes back empty; some
+fixed-length layouts have windows that stop short of the record, so its tail is never read; and a
+ragged final column's padding is not part of its value. What each write produced is pinned by hash in
+the baseline either way, so a change in the bytes written fails the check whatever this says.
 
 ## 9.2.3 (2026-10-30)
 **Summary** - One fix, and the third and last level of the same defect. A type mapper built per call defined a dynamic assembly of its own, so a process that makes enough of them stops being able to make another - the same failure 9.2.1 and 9.2.2 addressed one and two levels down. Every type mapper now shares one code generator. Building a type mapper once is still the right thing to do, and the README now says so. Nothing a caller can see changes, and nothing here breaks anything.
