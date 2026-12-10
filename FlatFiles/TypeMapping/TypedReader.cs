@@ -26,6 +26,13 @@ namespace FlatFiles.TypeMapping
         ///     Tells the reader, once, that this one will take each record onto an entity itself. The reader still
         ///     decides per record whether it can: a handler that is given the parsed values takes them back.
         /// </summary>
+        /// <inheritdoc />
+        /// <remarks>
+        ///     This reader is its own assembler, so it answers for its own setters. It is worked out when the
+        ///     assembler is installed, which is before the first record is read.
+        /// </remarks>
+        public bool HandsOutContext { get; private set; } = true;
+
         private void InstallAssembler()
         {
             if (isAssemblerInstalled)
@@ -35,6 +42,7 @@ namespace FlatFiles.TypeMapping
             isAssemblerInstalled = true;
             if (setters is not null && Reader is IReaderWithMetadata metadataReader)
             {
+                HandsOutContext = ColumnSetters.HandOutContext( setters );
                 metadataReader.Assembler = this;
             }
         }

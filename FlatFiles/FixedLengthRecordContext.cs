@@ -10,7 +10,7 @@ namespace FlatFiles
 
         public event EventHandler<ColumnErrorEventArgs>? ColumnError;
 
-        public FixedLengthExecutionContext ExecutionContext { get; } = executionContext;
+        public FixedLengthExecutionContext ExecutionContext { get; set; } = executionContext;
 
         public int PhysicalRecordNumber { get; set; }
 
@@ -30,6 +30,36 @@ namespace FlatFiles
         }
 
         /// <summary>
+        ///     Writes every field for the next record, so that one instance can serve a whole read.
+        /// </summary>
+        /// <param name="currentExecutionContext">The execution context for the record's schema.</param>
+        /// <param name="physicalRecordNumber">Where the record is in the file.</param>
+        /// <param name="logicalRecordNumber">Where the record is among the records that are read.</param>
+        /// <param name="record">The record's text.</param>
+        /// <param name="currentSource">The reader, or null where the record carries no partitions.</param>
+        /// <remarks>
+        ///     The reader calls this only when nothing sees the context for an ordinary record. An error handler
+        ///     sees one only when a record or a value is bad, and the reader retires the instance as soon as it
+        ///     hands one over. See FixedLengthReader.CanShareContext.
+        /// </remarks>
+        public void Reuse( FixedLengthExecutionContext currentExecutionContext, int physicalRecordNumber,
+            int logicalRecordNumber, string? record, IRawValueSource? currentSource )
+        {
+            ExecutionContext = currentExecutionContext;
+            WasSeen = false;
+            ColumnError = null;
+            PhysicalRecordNumber = physicalRecordNumber;
+            LogicalRecordNumber = logicalRecordNumber;
+            Record = record;
+            Values = null;
+            source = null;
+            if (currentSource is not null)
+            {
+                SetValueSource( currentSource );
+            }
+        }
+
+        /// <summary>
         ///     Records where the raw values can be had from, so that they are copied out only if something asks.
         /// </summary>
         /// <param name="currentSource">The reader, which answers for the record it is on.</param>
@@ -45,9 +75,20 @@ namespace FlatFiles
 
         public bool HasHandler => ColumnError is not null;
 
+        /// <summary>
+        ///     Whether code outside the library has been given this context. The reader stops writing a context
+        ///     for the next record into an instance that something may have kept.
+        /// </summary>
+        public bool WasSeen { get; private set; }
+
         public void ProcessError( object sender, ColumnErrorEventArgs e )
         {
-            ColumnError?.Invoke( sender, e );
+            if (ColumnError is null)
+            {
+                return;
+            }
+            WasSeen = true;
+            ColumnError( sender, e );
         }
     }
 }

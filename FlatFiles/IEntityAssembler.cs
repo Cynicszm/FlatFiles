@@ -18,5 +18,15 @@
         /// <param name="schema">The schema the record was read with.</param>
         /// <param name="values">The raw values of the record.</param>
         void Assemble( IRecoverableRecordContext context, Schema schema, RawRecord values );
+
+        /// <summary>
+        ///     Whether the assembler gives a column context to code outside the library for every record.
+        /// </summary>
+        /// <remarks>
+        ///     A custom mapping that reads a column takes a column context, and that context holds the record
+        ///     context, so the reader cannot let one record context serve the whole read. The answer is true
+        ///     unless an implementation says otherwise, because giving the context away is the thing that costs.
+        /// </remarks>
+        bool HandsOutContext => true;
     }
 }

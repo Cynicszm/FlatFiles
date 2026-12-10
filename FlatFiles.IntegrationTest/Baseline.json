@@ -40,63 +40,63 @@
       "Profile": "Set1Sample1",
       "Scenario": "read-parse",
       "Records": 37031,
-      "BytesPerRecord": 5656.8,
+      "BytesPerRecord": 5656.7,
       "Written": ""
     },
     {
       "Profile": "Set1Sample1",
       "Scenario": "read-typed",
       "Records": 37031,
-      "BytesPerRecord": 5600.6,
+      "BytesPerRecord": 5600.7,
       "Written": ""
     },
     {
       "Profile": "Set1Sample1",
       "Scenario": "read-values",
       "Records": 37031,
-      "BytesPerRecord": 8656.8,
+      "BytesPerRecord": 8656.6,
       "Written": ""
     },
     {
       "Profile": "Set1Sample1",
       "Scenario": "read-mapper",
       "Records": 37031,
-      "BytesPerRecord": 192.5,
+      "BytesPerRecord": 120.6,
       "Written": ""
     },
     {
       "Profile": "Set1Sample1",
       "Scenario": "read-select-values",
       "Records": 37031,
-      "BytesPerRecord": 8911,
+      "BytesPerRecord": 8910.9,
       "Written": ""
     },
     {
       "Profile": "Set1Sample1",
       "Scenario": "read-select-text",
       "Records": 37031,
-      "BytesPerRecord": 192.6,
+      "BytesPerRecord": 120.7,
       "Written": ""
     },
     {
       "Profile": "Set1Sample1",
       "Scenario": "write-text",
       "Records": 37031,
-      "BytesPerRecord": 75.2,
+      "BytesPerRecord": 75.3,
       "Written": "8be96b9eff1ee9c53d50cfc4a39a2d585e38aca50bc2357339d760a3c2ed7ec9"
     },
     {
       "Profile": "Set1Sample1",
       "Scenario": "write-typed",
       "Records": 37031,
-      "BytesPerRecord": 75.5,
+      "BytesPerRecord": 75.6,
       "Written": "a3077a05aa7df9becc2d476d8d9535a1fe8f20ccdd8a7b13a45d9febab79d0e0"
     },
     {
       "Profile": "Set1Sample1",
       "Scenario": "write-mapper",
       "Records": 37031,
-      "BytesPerRecord": 78.4,
+      "BytesPerRecord": 78.5,
       "Written": "6463759e167cfe7f61818cd1dc7c6f7117cb1513906f47c736f396f612fd7062"
     },
     {
@@ -124,7 +124,7 @@
       "Profile": "Set1Sample2",
       "Scenario": "read-mapper",
       "Records": 344352,
-      "BytesPerRecord": 192.5,
+      "BytesPerRecord": 120.5,
       "Written": ""
     },
     {
@@ -138,7 +138,7 @@
       "Profile": "Set1Sample2",
       "Scenario": "read-select-text",
       "Records": 344352,
-      "BytesPerRecord": 192.5,
+      "BytesPerRecord": 120.5,
       "Written": ""
     },
     {
@@ -173,49 +173,49 @@
       "Profile": "Set1Sample3",
       "Scenario": "read-typed",
       "Records": 39337,
-      "BytesPerRecord": 2961.3,
+      "BytesPerRecord": 2961.2,
       "Written": ""
     },
     {
       "Profile": "Set1Sample3",
       "Scenario": "read-values",
       "Records": 39337,
-      "BytesPerRecord": 4553.4,
+      "BytesPerRecord": 4553.2,
       "Written": ""
     },
     {
       "Profile": "Set1Sample3",
       "Scenario": "read-mapper",
       "Records": 39337,
-      "BytesPerRecord": 173.9,
+      "BytesPerRecord": 101.8,
       "Written": ""
     },
     {
       "Profile": "Set1Sample3",
       "Scenario": "read-select-values",
       "Records": 39337,
-      "BytesPerRecord": 5304.6,
+      "BytesPerRecord": 5304.7,
       "Written": ""
     },
     {
       "Profile": "Set1Sample3",
       "Scenario": "read-select-text",
       "Records": 39337,
-      "BytesPerRecord": 173.8,
+      "BytesPerRecord": 101.8,
       "Written": ""
     },
     {
       "Profile": "Set1Sample3",
       "Scenario": "write-text",
       "Records": 39337,
-      "BytesPerRecord": 73.8,
+      "BytesPerRecord": 73.9,
       "Written": "173e2f0bb18b70c40b8913e3f5f86a86e370ee859b36146b6ebf0990b138d1a2"
     },
     {
       "Profile": "Set1Sample3",
       "Scenario": "write-typed",
       "Records": 39337,
-      "BytesPerRecord": 74,
+      "BytesPerRecord": 74.1,
       "Written": "2cef52b259c3cdfabf1a58382b333a19adb1272207e8233c05cc5b7d5fc67780"
     },
     {
@@ -229,133 +229,133 @@
       "Profile": "Set2Sample1",
       "Scenario": "read-parse",
       "Records": 22481,
-      "BytesPerRecord": 3608.5,
+      "BytesPerRecord": 3608.9,
       "Written": ""
     },
     {
       "Profile": "Set2Sample1",
       "Scenario": "read-typed",
       "Records": 22481,
-      "BytesPerRecord": 3447,
+      "BytesPerRecord": 3447.7,
       "Written": ""
     },
     {
       "Profile": "Set2Sample1",
       "Scenario": "read-values",
       "Records": 22481,
-      "BytesPerRecord": 4155.3,
+      "BytesPerRecord": 4155.6,
       "Written": ""
     },
     {
       "Profile": "Set2Sample1",
       "Scenario": "read-mapper",
       "Records": 22481,
-      "BytesPerRecord": 1757.4,
+      "BytesPerRecord": 1677.9,
       "Written": ""
     },
     {
       "Profile": "Set2Sample1",
       "Scenario": "write-text",
       "Records": 22481,
-      "BytesPerRecord": 87.2,
+      "BytesPerRecord": 87.6,
       "Written": "d59db1db8f887ef3493df35b59a51ce908f6d9c06146f4286400ac6acd6a9ab4"
     },
     {
       "Profile": "Set2Sample1",
       "Scenario": "write-typed",
       "Records": 22481,
-      "BytesPerRecord": 88.1,
+      "BytesPerRecord": 88.4,
       "Written": "533b55523a77b35bab0a7701a5425bde43246fa7e54656a998c5bdcafc05bfc8"
     },
     {
       "Profile": "Set2Sample1",
       "Scenario": "write-mapper",
       "Records": 22481,
-      "BytesPerRecord": 228.5,
+      "BytesPerRecord": 227.6,
       "Written": "cfc9ffd8abededc7c51532f60a6a891ba9e61f11e10b3102aaff38cab88117df"
     },
     {
       "Profile": "Set2Sample2",
       "Scenario": "read-parse",
       "Records": 1790,
-      "BytesPerRecord": 11426.5,
+      "BytesPerRecord": 11430.1,
       "Written": ""
     },
     {
       "Profile": "Set2Sample2",
       "Scenario": "read-typed",
       "Records": 1790,
-      "BytesPerRecord": 10605,
+      "BytesPerRecord": 10604.5,
       "Written": ""
     },
     {
       "Profile": "Set2Sample2",
       "Scenario": "read-values",
       "Records": 1790,
-      "BytesPerRecord": 12508.5,
+      "BytesPerRecord": 12510.7,
       "Written": ""
     },
     {
       "Profile": "Set2Sample2",
       "Scenario": "read-mapper",
       "Records": 1790,
-      "BytesPerRecord": 7501,
+      "BytesPerRecord": 7409.9,
       "Written": ""
     },
     {
       "Profile": "Set2Sample2",
       "Scenario": "write-text",
       "Records": 1790,
-      "BytesPerRecord": 179,
+      "BytesPerRecord": 181.5,
       "Written": "1967588b4d6f46fab40908c07680d8f7e4fa8eb46e3f9f8287306bfb94770810"
     },
     {
       "Profile": "Set2Sample2",
       "Scenario": "write-typed",
       "Records": 1790,
-      "BytesPerRecord": 185.8,
+      "BytesPerRecord": 188.2,
       "Written": "083683d4c57abc95e2242aa93f3d088d14edef2973bc08c2a57afd55fdcb3944"
     },
     {
       "Profile": "Set2Sample2",
       "Scenario": "write-mapper",
       "Records": 1790,
-      "BytesPerRecord": 443.3,
+      "BytesPerRecord": 441.8,
       "Written": "669baf3098cb8afa4fed072fa08f1677de613728a835406b14d6b856dd8e280a"
     },
     {
       "Profile": "Set2Sample3",
       "Scenario": "read-parse",
       "Records": 18047,
-      "BytesPerRecord": 1773.5,
+      "BytesPerRecord": 1773.7,
       "Written": ""
     },
     {
       "Profile": "Set2Sample3",
       "Scenario": "read-typed",
       "Records": 18047,
-      "BytesPerRecord": 1539.2,
+      "BytesPerRecord": 1538.8,
       "Written": ""
     },
     {
       "Profile": "Set2Sample3",
       "Scenario": "read-values",
       "Records": 18047,
-      "BytesPerRecord": 1806.8,
+      "BytesPerRecord": 1806.4,
       "Written": ""
     },
     {
       "Profile": "Set2Sample3",
       "Scenario": "read-mapper",
       "Records": 18047,
-      "BytesPerRecord": 719.4,
+      "BytesPerRecord": 644.7,
       "Written": ""
     },
     {
       "Profile": "Set2Sample3",
       "Scenario": "write-text",
       "Records": 18047,
-      "BytesPerRecord": 74.6,
+      "BytesPerRecord": 74.7,
       "Written": "cc5d0fd5704899c59f7b520ed98f0f61b6620d627a89491f75922d4c209609ec"
     },
     {
@@ -369,7 +369,7 @@
       "Profile": "Set2Sample3",
       "Scenario": "write-mapper",
       "Records": 18047,
-      "BytesPerRecord": 221.8,
+      "BytesPerRecord": 221.1,
       "Written": "3cb7d2ff28339eb3d40c29494fa5baab7ed16955e2ee2866feef0d7ac2d769e0"
     }
   ]

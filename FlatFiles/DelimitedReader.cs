@@ -589,7 +589,14 @@ namespace FlatFiles
                 rawRecord = parser.Values;
                 rawValues = Pad( rawValues, wanted );
             }
-            var currentContext = NewRecordContext( currentSchema, record, rawValues );
+            // A record that goes straight onto an entity does not need a context of its own, if nothing can
+            // see that context. One instance then serves the whole read. This is the only object the
+            // assembled path allocates for each record, and it is 72 bytes.
+            var assembled = Assembler is not null && rawValues is null && RecordParsed is null
+                && recordParsedUntyped is null;
+            var currentContext = assembled && CanShareContext( currentSchema )
+                ? SharedContext( currentSchema, record )
+                : NewRecordContext( currentSchema, record, rawValues );
             recordContext = currentContext;
             if (rawValues is not null && IsSkipped( currentContext, rawValues ))
             {
@@ -603,7 +610,7 @@ namespace FlatFiles
             }
             recordSchema = currentSchema;
             valuesAreParsed = true;
-            if (Assembler is not null && rawValues is null && RecordParsed is null && recordParsedUntyped is null)
+            if (assembled)
             {
                 // Nothing here needs the values as objects, so they go straight onto the entity instead.
                 if (!Assemble( currentContext, currentSchema, rawRecord ))
@@ -712,6 +719,47 @@ namespace FlatFiles
             executionContexts ??= new ExecutionContextCache<DelimitedSchema, DelimitedExecutionContext>( s => new DelimitedExecutionContext( s!, parser.Options.Clone() ) );
             return executionContexts.Get( currentSchema );
         }
+
+        /// <summary>
+        ///     Whether one context instance can serve every record of this read.
+        /// </summary>
+        /// <param name="currentSchema">The schema chosen for the record.</param>
+        /// <returns>True if nothing can see the context.</returns>
+        /// <remarks>
+        ///     The answer is worked out for each record, not once for the schema. A hook, a null formatter or a
+        ///     default value can be attached to a column between one record and the next, and a column that has
+        ///     one is given a column context that holds the record context.
+        ///     <para>
+        ///         A handler for a record error or a column error is not asked about here. It sees a context only
+        ///         when a record or a value is bad, which is rare, so the reader shares the instance and retires
+        ///         it as soon as it hands it out.
+        ///     </para>
+        /// </remarks>
+        private bool CanShareContext( DelimitedSchema currentSchema )
+        {
+            if (Assembler!.HandsOutContext)
+            {
+                return false;
+            }
+            return !currentSchema.NeedsColumnContext();
+        }
+
+        private DelimitedRecordContext SharedContext( DelimitedSchema currentSchema, string record )
+        {
+            if (sharedContext is not null && sharedContext.WasSeen)
+            {
+                // A column error handler has been given this one, and may have kept it.
+                sharedContext = null;
+            }
+            var executionContext = ExecutionContextFor( currentSchema );
+            sharedContext ??= new DelimitedRecordContext( executionContext );
+            sharedContext.Reuse( executionContext, physicalRecordNumber, logicalRecordNumber, record, this );
+            return sharedContext;
+        }
+
+        // Retired as soon as it is given to anything that can keep it, so what is handed out is never
+        // written to again.
+        private DelimitedRecordContext? sharedContext;
 
         private DelimitedRecordContext NewRecordContext( DelimitedSchema currentSchema, string record, string[]? currentValues )
         {
@@ -882,6 +930,10 @@ namespace FlatFiles
 
         private void ProcessError( RecordProcessingException exception )
         {
+            // The exception carries the record context out of the library, to a handler or to the caller, so the
+            // shared instance is retired. The next record gets a new one and the one handed out is never written
+            // to again.
+            sharedContext = null;
             if (RecordError is null)
             {
                 throw exception;

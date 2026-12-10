@@ -24,6 +24,9 @@ namespace FlatFiles.TypeMapping
     {
         private TEntity? assembled;
 
+        /// <inheritdoc />
+        public bool HandsOutContext { get; } = ColumnSetters.HandOutContext( setters );
+
         public void Assemble( IRecoverableRecordContext context, Schema schema, RawRecord values )
         {
             var entity = mapper.CreateEntity();

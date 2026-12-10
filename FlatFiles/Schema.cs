@@ -21,6 +21,28 @@ namespace FlatFiles
         public virtual ColumnCollection ColumnDefinitions { get; } = new();
 
         /// <summary>
+        ///     Whether any column of the schema is given a column context, which holds the record context.
+        /// </summary>
+        /// <returns>True if a record context reaches code outside the library for an ordinary record.</returns>
+        /// <remarks>
+        ///     A reader asks this for every record and not once, because a hook, a null formatter or a default
+        ///     value can be attached to a column between one record and the next.
+        /// </remarks>
+        internal bool NeedsColumnContext()
+        {
+            var definitions = ColumnDefinitions;
+            // A plain loop: an enumerator for each record would put back some of the bytes this saves.
+            for (int index = 0, count = definitions.Count; index != count; ++index)
+            {
+                if (definitions[index].IsColumnContextRequired)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
         ///     Gets the index of the column with the given name.
         /// </summary>
         /// <param name="columnName">The name of the column to get the index for.</param>
