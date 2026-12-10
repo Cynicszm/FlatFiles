@@ -15,6 +15,11 @@ namespace FlatFiles.IntegrationTest
         ///     Whether the samples about to be read are the ones the baseline was taken from. A figure measured
         ///     against different bytes says nothing, so this runs before anything is measured.
         /// </summary>
+        /// <summary>
+        ///     The smallest move in bytes for each record that the allocation gate judges.
+        /// </summary>
+        private const double SmallestMove = 1.0;
+
         public static bool VerifySamples( Baseline baseline, List<(string Name, string Path)> samples )
         {
             if (baseline.Files.Count == 0)
@@ -92,7 +97,12 @@ namespace FlatFiles.IntegrationTest
                         : "what it writes has changed" );
                 }
                 var change = expected.BytesPerRecord == 0 ? 0 : result.BytesPerRecord / expected.BytesPerRecord - 1;
-                if (Math.Abs( change ) > baseline.Tolerance.BytesPerRecord)
+                // A gate on a percentage cannot judge a figure near zero. A delimited write from an entity
+                // allocates about a third of a byte for each record. There, a move of a twentieth of a byte
+                // reads as sixteen per cent. The runtime allocates objects of eight bytes or more. So a move
+                // of less than one byte a record is not an object for each record.
+                var moved = Math.Abs( result.BytesPerRecord - expected.BytesPerRecord );
+                if (moved > SmallestMove && (expected.BytesPerRecord == 0 || Math.Abs( change ) > baseline.Tolerance.BytesPerRecord))
                 {
                     reasons.Add( string.Format( CultureInfo.CurrentCulture, "allocation moved {0:+0.0%;-0.0%}", change ) );
                 }
@@ -120,9 +130,10 @@ namespace FlatFiles.IntegrationTest
             Console.WriteLine( passed
                 ? "Every figure is where the baseline left it."
                 : "Something moved. Either the change was intended, in which case take a new baseline and say so in the changelog, or it was not." );
-            Console.WriteLine( "Allocation is gated at {0:P0} and what a write produced is gated to the byte; how long a read or a write takes is",
-                baseline.Tolerance.BytesPerRecord );
-            Console.WriteLine( "reported but never gated, because it is not stable enough to gate on." );
+            Console.WriteLine( "Allocation is gated at {0:P0}, and a move of less than {1:N0} byte a record is ignored because a gate on a",
+                baseline.Tolerance.BytesPerRecord, SmallestMove );
+            Console.WriteLine( "percentage cannot judge a figure near zero. What a write produced is gated to the byte. How long a read" );
+            Console.WriteLine( "or a write takes is reported but never gated, because it is not stable enough to gate on." );
             return passed;
         }
     }

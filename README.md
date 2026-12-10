@@ -1132,7 +1132,7 @@ Besides the unit tests, this repository reads six files end to end before every 
 
 Each file is read four ways: every column as text, every single-typed column given its type, that again with the values asked for, and the file read onto entities through a type mapper. The last is there because the first three never build an entity, so nothing taken from them can move when the mapping path does.
 
-Three figures are compared. How many records each file yields is exact, and so is the requirement that none be refused. What a read allocates per record is compared to within 2%, being deterministic for given bytes on a given runtime. How long a read takes is reported and never compared, because it is not stable enough to decide anything.
+Three figures are compared. How many records each file yields is exact, and so is the requirement that none be refused. What a read or a write allocates per record is compared to within 2%. That figure is deterministic for given bytes on a given runtime. The check ignores a move of less than one byte a record, because a gate on a percentage cannot judge a figure near zero. How long a read takes is reported and never compared, because it is not stable enough to decide anything.
 
 The check runs in the publish workflow only, so a release fails if a figure moved without somebody meaning it to. [`FlatFiles.IntegrationTest/README.md`](FlatFiles.IntegrationTest/README.md) has the detail: the six files and what each stresses, the tables of measurements, what every column means, and how to take a new baseline when a change moves one on purpose.
 

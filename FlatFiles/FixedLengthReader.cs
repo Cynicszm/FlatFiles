@@ -298,6 +298,39 @@ namespace FlatFiles
 
         private ExecutionContextCache<FixedLengthSchema, FixedLengthExecutionContext>? executionContexts;
 
+        /// <summary>
+        ///     Whether one context instance can serve every record of this read.
+        /// </summary>
+        /// <param name="currentSchema">The schema chosen for the record.</param>
+        /// <returns>True if nothing sees the context for an ordinary record.</returns>
+        /// <remarks>
+        ///     A handler for a record error or a column error is not asked about. It sees a context only when a
+        ///     record or a value is bad, which is rare, so the reader shares the instance and retires it as soon
+        ///     as it hands it over. A handler for a read record is given a context of its own, built before this
+        ///     one exists.
+        /// </remarks>
+        private bool CanShareContext( FixedLengthSchema currentSchema )
+        {
+            return !Assembler!.HandsOutContext && !currentSchema.NeedsColumnContext();
+        }
+
+        private FixedLengthRecordContext SharedContext( FixedLengthSchema currentSchema, string record )
+        {
+            if (sharedContext is not null && sharedContext.WasSeen)
+            {
+                // A column error handler has been given this one, and may have kept it.
+                sharedContext = null;
+            }
+            var executionContext = (executionContexts ??= new ExecutionContextCache<FixedLengthSchema, FixedLengthExecutionContext>( s => new FixedLengthExecutionContext( s!, options.Clone() ) )).Get( currentSchema );
+            sharedContext ??= new FixedLengthRecordContext( executionContext );
+            sharedContext.Reuse( executionContext, physicalRecordNumber, logicalRecordNumber, record, this );
+            return sharedContext;
+        }
+
+        // Retired as soon as it is given to anything that can keep it, so what is handed out is never
+        // written to again.
+        private FixedLengthRecordContext? sharedContext;
+
         private FixedLengthRecordContext NewRecordContext( FixedLengthSchema currentSchema, string record, bool hasPartitions, string[]? currentValues )
         {
             var executionContext = (executionContexts ??= new ExecutionContextCache<FixedLengthSchema, FixedLengthExecutionContext>( s => new FixedLengthExecutionContext( s!, options.Clone() ) )).Get( currentSchema );
@@ -411,7 +444,11 @@ namespace FlatFiles
             if (Assembler is not null && rawValues is null && RecordParsed is null && recordParsedUntyped is null)
             {
                 // Nothing here needs the values as objects, so they go straight onto the entity instead.
-                var assembling = NewRecordContext( currentSchema, record, true, null );
+                // The context is the only object this path allocates for each record, so one instance serves
+                // the whole read where nothing can see it.
+                var assembling = CanShareContext( currentSchema )
+                    ? SharedContext( currentSchema, record )
+                    : NewRecordContext( currentSchema, record, true, null );
                 recordContext = assembling;
                 if (!Assemble( assembling, currentSchema, record ))
                 {
@@ -685,6 +722,10 @@ namespace FlatFiles
 
         private void ProcessError( RecordProcessingException exception )
         {
+            // The exception carries the record context out of the library, to a handler or to the caller, so the
+            // shared instance is retired. The next record gets a new one and the one handed out is never written
+            // to again.
+            sharedContext = null;
             if (RecordError is null)
             {
                 throw exception;

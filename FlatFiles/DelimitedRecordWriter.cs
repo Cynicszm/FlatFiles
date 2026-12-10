@@ -69,15 +69,30 @@ namespace FlatFiles
         private void FormatRecord<TEntity>( TEntity entity, IColumnGetter<TEntity>[] getters )
         {
             var currentSchema = ActualSchema!;
-            var currentContext = NewRecordContext( currentSchema );
+            // The context is the only object this path allocates for each record, so one instance serves the
+            // whole write where nothing can see it.
+            var currentContext = CanShareContext( currentSchema, getters )
+                ? SharedContext( currentSchema )
+                : NewRecordContext( currentSchema );
             Metadata = currentContext;
-            if (getters.Length != currentSchema.ColumnDefinitions.PhysicalCount)
+            try
             {
-                throw new RecordProcessingException( currentContext, Resources.WrongNumberOfValues );
+                if (getters.Length != currentSchema.ColumnDefinitions.PhysicalCount)
+                {
+                    throw new RecordProcessingException( currentContext, Resources.WrongNumberOfValues );
+                }
+                currentContext.ColumnError += ColumnError;
+                buffer.Clear();
+                currentSchema.FormatValues( currentContext, entity, getters, buffer, this );
             }
-            currentContext.ColumnError += ColumnError;
-            buffer.Clear();
-            currentSchema.FormatValues( currentContext, entity, getters, buffer, this );
+            catch
+            {
+                // An exception that leaves here carries the record context with it. A column error that no
+                // handler takes leaves as a ColumnProcessingException. The writer does not catch that type. So
+                // a retire where the writer reports a record error does not cover every case.
+                sharedContext = null;
+                throw;
+            }
         }
 
         /// <summary>
@@ -112,6 +127,54 @@ namespace FlatFiles
         {
             Escape( start );
         }
+
+        /// <summary>
+        ///     Whether one context instance can serve every record of this write.
+        /// </summary>
+        /// <typeparam name="TEntity">The type the getters read from.</typeparam>
+        /// <param name="currentSchema">The schema the record is written with.</param>
+        /// <param name="getters">The getters of the mapping.</param>
+        /// <returns>True if nothing sees the context for an ordinary record.</returns>
+        /// <remarks>
+        ///     The schema is asked for every record, because a formatting hook, a null formatter or a default
+        ///     value can be attached to a column between two records. A handler for a record error or a column
+        ///     error is not asked about: it sees a context only when a record or a value is bad, so the instance
+        ///     is shared and retired as soon as it is handed over.
+        /// </remarks>
+        private static bool CanShareContext<TEntity>( DelimitedSchema currentSchema, IColumnGetter<TEntity>[] getters )
+        {
+            return !currentSchema.NeedsColumnContext() && !ColumnGetters.NeedsContext( getters );
+        }
+
+        /// <summary>
+        ///     Stops using the shared instance. The writer calls this where a record error leaves the library.
+        /// </summary>
+        /// <remarks>
+        ///     Formatting retires the instance on anything it throws. This call covers the one case that does
+        ///     not reach that code. A writer can take values for one record and an entity for another. A write
+        ///     that takes values can report an error against the context that an earlier entity write left.
+        /// </remarks>
+        public void RetireSharedContext()
+        {
+            sharedContext = null;
+        }
+
+        private DelimitedRecordContext SharedContext( DelimitedSchema currentSchema )
+        {
+            if (sharedContext is not null && sharedContext.WasSeen)
+            {
+                // A column error handler received this instance. It may have kept it.
+                sharedContext = null;
+            }
+            var executionContext = (executionContexts ??= new ExecutionContextCache<DelimitedSchema, DelimitedExecutionContext>( s => new DelimitedExecutionContext( s!, Options.Clone() ) )).Get( currentSchema );
+            sharedContext ??= new DelimitedRecordContext( executionContext );
+            sharedContext.Reuse( executionContext, PhysicalRecordNumber, LogicalRecordNumber, null, null );
+            return sharedContext;
+        }
+
+        // Retired as soon as it is given to anything that can keep it, so what is handed out is never
+        // written to again.
+        private DelimitedRecordContext? sharedContext;
 
         private DelimitedRecordContext NewRecordContext( DelimitedSchema currentSchema )
         {

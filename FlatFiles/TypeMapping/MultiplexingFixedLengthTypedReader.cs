@@ -29,10 +29,19 @@ namespace FlatFiles.TypeMapping
         ///     objects for a deserialiser to unbox. Installed only where every mapping behind this reader can be
         ///     read that way, since the reader takes this path for every record once it has one.
         /// </summary>
-        public void Install()
+        /// <param name="handsOutContext">
+        ///     Whether any mapping behind this reader gives a column context to code outside the library. The
+        ///     answer is worked out once, from every assembler, because which mapping takes a record is not
+        ///     known until the record is read.
+        /// </param>
+        public void Install( bool handsOutContext )
         {
+            HandsOutContext = handsOutContext;
             reader.Assembler = this;
         }
+
+        /// <inheritdoc />
+        public bool HandsOutContext { get; private set; } = true;
 
         void IEntityAssembler.Assemble( IRecoverableRecordContext context, Schema schema, RawRecord values )
         {

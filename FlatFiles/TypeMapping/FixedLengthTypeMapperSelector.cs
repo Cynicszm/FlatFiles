@@ -97,7 +97,7 @@ namespace FlatFiles.TypeMapping
         {
             if (assemblers is not null)
             {
-                multiReader.Install();
+                multiReader.Install( SelectorAssemblers.HandsOutContext( assemblers.Values ) );
             }
         }
 

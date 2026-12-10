@@ -254,6 +254,7 @@ namespace FlatFiles
 
         private void ProcessError( RecordProcessingException exception )
         {
+            recordWriter.RetireSharedContext();
             if (RecordError is null)
             {
                 throw exception;
