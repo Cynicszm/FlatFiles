@@ -274,7 +274,9 @@ a run that reads different bytes is refused rather than reported.
 Beyond the samples themselves, the record count is exact: a change there is a change in what the library
 does with a real-shaped file, whether or not anybody meant it. No sample is built to have a record
 refused, so any refusal fails the check whatever else agrees. Bytes allocated per record is gated at 2%,
-which is deterministic to the byte and has repeated to within 0.1% here. What a writing scenario
+which is deterministic to the byte and has repeated to within 0.1% here. The check ignores a move of less
+than one byte a record. A gate on a percentage cannot judge a figure near zero. A write from an entity
+allocates about a third of a byte a record. There, a twentieth of a byte reads as sixteen per cent. What a writing scenario
 produced is gated exactly, by a SHA-256 of the file it wrote: the same records written the same way
 give the same bytes, so a writer that quietly starts writing something else fails even where every
 figure beside it holds. How long a read or a write takes and how

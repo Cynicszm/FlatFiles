@@ -35,16 +35,19 @@ namespace FlatFiles
         /// <param name="currentExecutionContext">The execution context for the record's schema.</param>
         /// <param name="physicalRecordNumber">Where the record is in the file.</param>
         /// <param name="logicalRecordNumber">Where the record is among the records that are read.</param>
-        /// <param name="record">The record's text, or null if the reader did not keep it.</param>
-        /// <param name="currentSource">The reader, which answers for the record it is on.</param>
+        /// <param name="record">The record's text, or null where there is none to keep.</param>
+        /// <param name="currentSource">
+        ///     The reader, which answers for the record it is on, or null when writing, where there is nothing
+        ///     to copy values out of.
+        /// </param>
         /// <remarks>
-        ///     The reader calls this only when nothing sees the context for an ordinary record: no column of
-        ///     the schema asks for a column context, and the mapping has no custom reader. An error handler sees
-        ///     one only when a record or a value is bad, and the reader retires the instance as soon as it hands
-        ///     one over. See DelimitedReader.CanShareContext.
+        ///     A reader or a writer calls this only when nothing sees the context for an ordinary record: no
+        ///     column of the schema asks for a column context, and the mapping has no custom reader or writer.
+        ///     An error handler sees one only when a record or a value is bad, and the instance is retired as
+        ///     soon as it is handed over. See DelimitedReader.CanShareContext and DelimitedRecordWriter.
         /// </remarks>
         public void Reuse( DelimitedExecutionContext currentExecutionContext, int physicalRecordNumber,
-            int logicalRecordNumber, string? record, IRawValueSource currentSource )
+            int logicalRecordNumber, string? record, IRawValueSource? currentSource )
         {
             ExecutionContext = currentExecutionContext;
             WasSeen = false;
@@ -53,7 +56,11 @@ namespace FlatFiles
             LogicalRecordNumber = logicalRecordNumber;
             Record = record;
             Values = null;
-            SetValueSource( currentSource );
+            source = null;
+            if (currentSource is not null)
+            {
+                SetValueSource( currentSource );
+            }
         }
 
         /// <summary>

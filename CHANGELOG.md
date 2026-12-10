@@ -1,51 +1,61 @@
 ﻿## 9.2.4 (unreleased)
-**Summary** - One change to how much a read allocates. A record that goes straight onto an entity no longer gets a record context of its own. That context was the only object the path allocated for each record, and it is 72 bytes. Both readers change, and so does a read through a selector. A delimited read now allocates the strings and the entity and nothing else. Nothing a caller can see changes, and nothing here breaks anything.
+**Summary** - One change to how much a read and a write allocate. A record that a reader puts straight onto an entity no longer gets a record context of its own. Nor does a record that a writer formats straight from one. That context was the only object these paths allocate for each record. It is 72 bytes. Both readers change. The delimited writer changes. A read through a selector changes. A delimited read now allocates the strings and the entity, and nothing more. A delimited write from an entity allocates nothing. A caller sees no change in behaviour.
 
-**A read that goes straight onto an entity now allocates one record context for the whole read.** Both readers built one for every record. On the path that reads straight onto an entity, nothing sees that context for an ordinary record, so one instance serves the read.
+**A read onto an entity, and a write from one, now use one record context for the whole file.** The readers and the delimited writer built one for every record. Nothing sees that context for an ordinary record. So one instance serves the whole read or write.
 
-Measured by slope: the same read at 10,000 and at 100,000 records, with the difference divided by the number of records. That takes buffers and generated code out of the figure.
+The figures come from a slope: the same work at 10,000 records and at 100,000 records, with the difference divided by the number of records. This removes buffers and generated code from the figure.
 
 | shape | before | after | the floor |
 |---|---:|---:|---:|
-| delimited, 13 columns of mixed type | 600.0 | **528.0** | 528.0 |
-| delimited, 13 columns of string | 712.0 | **640.0** | 640.0 |
-| delimited, 1 column of string | 128.0 | **56.0** | 56.0 |
-| delimited, a record error handler attached | 600.0 | **528.0** | 528.0 |
-| delimited, a column error handler attached | 600.0 | **528.0** | 528.0 |
-| fixed-length, 13 columns 20 characters wide | 1,168.0 | **1,096.0** | - |
-| fixed-length, 1 column 20 characters wide | 216.0 | **144.0** | - |
+| delimited read, 13 columns of mixed type | 600.0 | **528.0** | 528.0 |
+| delimited read, 13 columns of string | 712.0 | **640.0** | 640.0 |
+| delimited read, 1 column of string | 128.0 | **56.0** | 56.0 |
+| delimited read, a record error handler attached | 600.0 | **528.0** | 528.0 |
+| delimited read, a column error handler attached | 600.0 | **528.0** | 528.0 |
+| fixed-length read, 13 columns 20 characters wide | 1,168.0 | **1,096.0** | - |
+| fixed-length read, 1 column 20 characters wide | 216.0 | **144.0** | - |
+| delimited write, 13 columns | 72.0 | **0.0** | 0.0 |
+| delimited write, 1 column | 72.0 | **0.0** | 0.0 |
+| delimited write, an error handler attached | 72.0 | **0.0** | 0.0 |
 
-Bytes for each record. The floor for thirteen delimited columns of mixed type is a hand-written loop that builds the same strings and the same entity and does nothing else. The other two delimited floors are that figure with the strings and the entity of those shapes counted instead. **A delimited read now sits on the floor.**
+The figures are bytes for each record. The read floor for thirteen delimited columns of mixed type is a hand-written loop. That loop builds the same strings and the same entity, and does nothing else. The other two read floors are the same measurement for those shapes. The write floor is a hand-written loop that formats every value into one buffer and keeps that buffer. **A delimited read now allocates what its floor allocates. A delimited write from an entity allocates nothing for each record.**
 
-The saving is 72 bytes a record everywhere, and it is the same with one column as with thirteen, because it is one object for each record and not work for each column.
+The saving is 72 bytes a record on every shape. It is the same with one column as with thirteen. This shows that it is one object for each record, and not work for each column.
 
-**A fixed-length read has a larger cost that this does not address.** It copies the text of each record into a string of its own. Measured: widening thirteen columns from 20 characters to 40 raised the figure from 1,168.0 to 1,688.0, which is 520 bytes for 260 more characters, so the record text is copied exactly once. That is a different thing from the context and a different change. A further 24 bytes a record is not yet accounted for; it was there before this change and is still there.
+**The formatting already cost nothing for each column.** A hand-written loop that calls `ToString` on every value allocates 352.0 bytes a record. The write cost 72.0 before this change. So the library already writes an `Int32`, a `DateTime?` and a `Boolean` without first making a string.
 
-**A caller that is given the context still gets one that is never written to again.** A record context escapes by three routes, and the reader answers each one.
+**A fixed-length read has a larger cost that this change does not remove.** It copies the text of each record into a string. Widening thirteen columns from 20 characters to 40 raised the figure from 1,168.0 to 1,688.0. That is 520 bytes for 260 more characters. So the read copies the record text once. This is a separate cost, and it needs a separate change. A further 24 bytes a record has no explanation yet. It was there before this change.
 
-A column that reports `IColumnDefinition.IsColumnContextRequired` is given a column context for every record, so the reader does not share. That covers a column with a parsing or formatting hook, a null formatter or default value from outside, a metadata column, and any column that is not one of the library's own.
+**A fixed-length write also does work for each column.** That work is 48 bytes, on top of the 72 bytes for the record: 120.0 bytes a record at one column, and 696.0 at thirteen. This is a second cause. This change does not remove it.
 
-A custom mapping that reads a column is given a column context whatever the column is, so the column does not report it. The assembler answers for its own setters instead.
+**A caller that receives a context still receives one that the library does not write to again.** A record context leaves the library in three ways. The library handles each one.
 
-A handler for a record error or a column error sees a context only when a record or a value is bad, which is rare. The reader shares the instance and retires it as soon as it hands one over, so the handler keeps a context that still reports the record it was given for.
+A column that reports `IColumnDefinition.IsColumnContextRequired` receives a column context for every record. The library does not share the context for such a column. This covers a column with a parsing or a formatting hook, a null formatter or a default value from outside, a metadata column, and any column that the library does not define.
 
-The reader works this out for each record and not once for the schema, because a hook, a null formatter or a default value can be attached to a column between two records.
+A custom mapping that reads or writes a column receives a column context for any column. The column does not report this. The assembler reports it for its own setters. The writer asks the getters.
 
-**A read through a selector gains it too, where every mapping behind the selector allows it.** Which mapping takes a record is not known until the record is read, so the answer covers all of them at once. One mapping with a custom reader stops the whole selector sharing.
+A handler receives a context only when a record or a value is bad. The library retires the shared instance as soon as it hands the instance over. So what a handler keeps still reports the record it received. On the write path, a column error that no handler takes leaves the library as a `ColumnProcessingException`. That exception carries the context. So the writer retires the instance on anything it throws, and not only where it reports a record error. This matters because the writer continues to write after an error.
 
-**The integration baseline moves, and this change is why.** Nine rows move against 9.2.3, and every one of them moves by 72 bytes a record.
+A read asks the schema for every record, and not once. A hook, a null formatter or a default value can reach a column between two records. The write asks for every record as well. This is a precaution. A formatting hook attached after the writer is built never runs on the write path.
+
+**A read through a selector also gains this, when every mapping behind the selector allows it.** The reader does not know which mapping takes a record until it reads the record. So the answer covers all the mappings at once. One mapping with a custom reader stops the selector sharing.
+
+**What this change does not alter.** A read that asks for the values as strings keeps a context of its own. So does a write that receives values instead of an entity. Both carry the values on the context. These are the `read-select-values`, `write-text` and `write-typed` rows.
+
+**The integration baseline moves, and this change is the cause.** Twelve rows move against 9.2.3.
 
 | rows | before | after |
 |---|---:|---:|
 | the three delimited files, read through a type mapper | 192.5, 192.5, 173.9 | 120.6, 120.5, 101.8 |
 | the three delimited files, read through a selector on the record text | 192.6, 192.5, 173.8 | 120.7, 120.5, 101.8 |
 | the three fixed-length files, read through a selector | 1,757.4, 7,501.0, 719.4 | 1,677.9, 7,409.9, 644.7 |
+| the three delimited files, written through a type mapper | 78, 72, 76 | 6, 0, 4 |
 
-The six delimited rows each move by 72 bytes a record. The three fixed-length rows move by 79.5, 91.1 and 74.7, which is the same 72 bytes and the noise those figures carry: they are measured over fewer records and are larger to begin with.
+The six delimited read rows each move by 72 bytes a record. The three fixed-length read rows move by 79.5, 91.1 and 74.7. This is the same 72 bytes, plus the error in those figures. The check measures them over fewer records, and the figures are larger. The three write rows fall to zero.
 
-Eight of the nine move by more than the two per cent the gate allows. The ninth is the middle fixed-length file, where the move is 1.2 per cent of its figure. No other row moves by more than 1.3 per cent, and what a write produced is unchanged to the byte.
+Eleven of the twelve rows move by more than the two per cent that the gate allows. The twelfth row is the middle fixed-length file. Its move is 1.2 per cent. No other row moves by more than 1.3 per cent. What a write produces is unchanged to the byte.
 
-A read that asks for the values as strings does not move, because it is given them and the context carries them. That is the `read-select-values` row.
+**The allocation gate now ignores a move of less than one byte for each record.** A gate on a percentage cannot judge a figure near zero. A delimited write from an entity allocates about a third of a byte for each record. There, a move of a twentieth of a byte reads as sixteen per cent, and fails the check. The runtime allocates objects of eight bytes or more. So a move of less than one byte a record cannot be an object that appears or goes away for each record. The two per cent gate is unchanged for every other row.
 
 ## 9.2.3 (2026-10-30)
 **Summary** - One fix, and the third and last level of the same defect. A type mapper built per call defined a dynamic assembly of its own, so a process that makes enough of them stops being able to make another - the same failure 9.2.1 and 9.2.2 addressed one and two levels down. Every type mapper now shares one code generator. Building a type mapper once is still the right thing to do, and the README now says so. Nothing a caller can see changes, and nothing here breaks anything.
