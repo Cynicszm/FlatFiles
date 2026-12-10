@@ -17,6 +17,13 @@ namespace FlatFiles.TypeMapping
     {
         public void Set( IColumnContext? context, TEntity entity, ReadOnlySpan<char> value )
         {
+            if (column.HasObjectParsingHook)
+            {
+                // A hook reached the column after the mapper chose this setter. What BoxingColumnSetter does for
+                // a column that carried one from the start, so a hook attached later behaves the same way.
+                SetObject( context, entity, column.Parse( context, value ) );
+                return;
+            }
             setter( entity, column.ParseTyped( context, value, out var parsed ) ? parsed : null );
         }
 

@@ -78,6 +78,16 @@ namespace FlatFiles
             || !IsLibraryColumn;
 
         /// <summary>
+        ///     Whether a hook that takes the value as a string or an object has reached the column.
+        /// </summary>
+        /// <remarks>
+        ///     A mapper asks <see cref="ColumnDefinition{T}.SupportsTypedParse" /> once, when it builds the setter
+        ///     for a column. A hook attached after that has to be found for each value, or it never runs.
+        ///     <see cref="OnParsingSpan" /> is not here, because the typed parse asks for that one itself.
+        /// </remarks>
+        internal bool HasObjectParsingHook => OnParsing is not null || OnParsed is not null;
+
+        /// <summary>
         ///     Whether this column's type is declared in the library. Asked once per column rather than once per value,
         ///     because the type's assembly is a reflection lookup and the answer never changes.
         /// </summary>
